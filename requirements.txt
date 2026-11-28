@@ -1,11 +1,2 @@
 streamlit
 pandas
-torch
-torchvision
-transformers
-accelerate
-openai-whisper
-qwen-vl-utils
-opencv-python-headless
-decord
-av
