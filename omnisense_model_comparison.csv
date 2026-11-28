@@ -1,0 +1,6 @@
+,Qwen2-VL baseline,Qwen2-VL enhanced,SmolVLM2-500M (same prompt)
+Exact Match,0.0,0.42,0.336
+Contains Match,0.401,0.504,0.396
+Token F1,0.1,0.479,0.382
+ROUGE-L,0.103,0.472,0.386
+Avg time (s),1.029,0.68,0.52
