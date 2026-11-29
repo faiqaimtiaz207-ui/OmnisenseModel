@@ -1,4 +1,3 @@
-
 import pandas as pd
 import os, time, html, json, tempfile, subprocess, string, re
 import streamlit as st
@@ -7,10 +6,10 @@ try:                      # heavy libraries are optional, so the dashboard also 
     import torch
 except ImportError:
     torch = None
- 
+
 st.set_page_config(page_title="OmniSense", page_icon="🎞️", layout="wide")
 MODEL_ID = "Qwen/Qwen2-VL-2B-Instruct"
- 
+
 # ---------------------------------------------------------------- MODELS
 @st.cache_resource(show_spinner=False)
 def load_models():
@@ -23,41 +22,41 @@ def load_models():
     proc = AutoProcessor.from_pretrained(MODEL_ID)
     asr = whisper.load_model("base", device=dev)
     return vlm, proc, asr, dev
- 
+
 # ---------------------------------------------------------------- PIPELINE
 def normalize(s):
     s = s.lower()
     s = "".join(ch for ch in s if ch not in set(string.punctuation))
     s = re.sub(r"\b(a|an|the)\b", " ", s)
     return " ".join(s.split())
- 
+
 def extract_audio(video_path, out_path):
     if os.path.exists(out_path):
         os.remove(out_path)
     subprocess.run(["ffmpeg", "-y", "-i", video_path, "-vn", "-ac", "1", "-ar", "16000",
                     out_path, "-loglevel", "error"])
     return out_path if os.path.exists(out_path) and os.path.getsize(out_path) > 1000 else None
- 
+
 def transcribe(asr, dev, audio_path):
     if audio_path is None:
         return "", []
     r = asr.transcribe(audio_path, fp16=(dev == "cuda"))
     return r["text"].strip(), r["segments"]
- 
+
 def predict_timestamp(question, segments):
     if not segments:
         return None
     q = set(normalize(question).split())
     best = max(segments, key=lambda s: len(q & set(normalize(s["text"]).split())))
     return best["end"]
- 
+
 def build_prompt(question, transcript):
     ctx = f'Audio transcript of the video: "{transcript}"\n' if transcript else ""
     return ("You are watching a video. " + ctx +
             "Answer the question using what is visible and audible in the video. "
             "Do not refuse or say you cannot answer. Reply with a short answer.\n"
             f"Question: {question}")
- 
+
 def answer_question(vlm, proc, video_path, prompt, fps=2.0, max_pixels=360 * 420):
     messages = [{"role": "user", "content": [
         {"type": "video", "video": f"file://{video_path}", "max_pixels": max_pixels, "fps": fps},
@@ -73,7 +72,7 @@ def answer_question(vlm, proc, video_path, prompt, fps=2.0, max_pixels=360 * 420
     secs = round(time.time() - t0, 2)
     out = out[:, inputs.input_ids.shape[1]:]
     return proc.batch_decode(out, skip_special_tokens=True)[0].strip(), secs
- 
+
 def video_duration(path, fallback=10.0):
     try:
         import cv2
@@ -83,10 +82,10 @@ def video_duration(path, fallback=10.0):
     except Exception:
         return fallback
     return n / fps if fps and n else fallback
- 
+
 def fmt(t):
     return f"{int(t // 60):02d}:{t % 60:04.1f}"
- 
+
 # ---------------------------------------------------------------- STYLE
 # Palette: #5D001E burgundy | #E3E2DF stone | #E3AFBC blush | #9A1750 plum | #EE4C7C rose
 CSS = """
@@ -104,7 +103,8 @@ header[data-testid="stHeader"],#MainMenu,footer{display:none!important}
 .slate::after{content:"";flex:1;height:2px;background:var(--ink)}
 [data-testid="stFileUploader"] section{background:var(--panel);border:2px dashed var(--plum);border-radius:2px;padding:26px;transition:.25s}
 [data-testid="stFileUploader"] section:hover{border-color:var(--rose);background:#F6E6EB;transform:translateY(-2px)}
-[data-testid="stFileUploader"] *{color:var(--ink)!important;font-family:'IBM Plex Mono',monospace!important}
+[data-testid="stFileUploader"] *{color:var(--ink)!important}
+[data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] button{font-family:'IBM Plex Mono',monospace}
 [data-testid="stFileUploader"] button{background:var(--ink)!important;border:0!important;border-radius:2px!important}
 [data-testid="stFileUploader"] button *{color:var(--bg)!important}
 .stTextInput input{background:var(--panel)!important;color:var(--ink)!important;border:2px solid var(--ink)!important;
@@ -142,7 +142,7 @@ video{border-radius:2px;border:2px solid var(--ink)}
 .credits{text-align:center;color:var(--plum);font-size:11px;letter-spacing:.25em;margin-top:40px}
 </style>
 """
- 
+
 HERO = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Newsreader:ital,wght@0,400;1,400;1,600&family=IBM+Plex+Mono:wght@400&display=swap');
@@ -188,7 +188,7 @@ var t0=Date.now();setInterval(function(){var t=(Date.now()-t0)/1000,p=function(n
  document.getElementById('tc').textContent=p(Math.floor(t/3600))+':'+p(Math.floor(t/60)%60)+':'+p(Math.floor(t)%60)+':'+p(Math.floor((t%1)*24));},40);
 </script>
 """
- 
+
 ANSWER = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=IBM+Plex+Mono&display=swap');
@@ -211,7 +211,7 @@ gsap.to(o,{n:txt.length,duration:Math.min(2.5,txt.length*0.03),delay:.5,ease:'no
  onUpdate:function(){el.innerHTML=txt.slice(0,Math.round(o.n)).replace(/</g,'&lt;')+'<span class="cur"></span>';}});
 </script>
 """
- 
+
 TIMELINE = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=IBM+Plex+Mono&display=swap');
@@ -249,7 +249,7 @@ else{
 }
 </script>
 """
- 
+
 def stepper(active):
     names = ["EXTRACT AUDIO", "WHISPER ASR", "QWEN2-VL", "LOCATE EVIDENCE"]
     out = '<div class="steps">'
@@ -257,16 +257,16 @@ def stepper(active):
         c = "done" if i < active else ("active" if i == active else "")
         out += f'<div class="step {c}"><b>0{i+1}</b>{n}</div>'
     return out + "</div>"
- 
+
 # ---------------------------------------------------------------- UI
 st.markdown(CSS, unsafe_allow_html=True)
 components.html(HERO, height=320)
- 
+
 # Live inference needs a GPU. On a CPU-only host, set the env var OMNISENSE_FORCE_CPU=1 to allow (slow) CPU runs.
 LIVE = torch is not None and (torch.cuda.is_available() or os.environ.get("OMNISENSE_FORCE_CPU") == "1")
- 
+
 left, right = st.columns([1, 1.1], gap="large")
- 
+
 with left:
     st.markdown('<div class="slate">01 · INPUT</div>', unsafe_allow_html=True)
     up = st.file_uploader("clip", type=["mp4", "mov", "avi", "mkv", "webm"],
@@ -276,7 +276,7 @@ with left:
     q = st.text_input("question", placeholder="Ask something about the clip...",
                       label_visibility="collapsed")
     go = st.button("▶  ROLL CAMERA")
- 
+
 with right:
     st.markdown('<div class="slate">02 · OUTPUT</div>', unsafe_allow_html=True)
     if not go:
@@ -292,12 +292,12 @@ with right:
         steps.markdown(stepper(0), unsafe_allow_html=True)
         with st.spinner("Warming up the models (first run only)..."):
             vlm, proc, asr, dev = load_models()
- 
+
         tmp = tempfile.mkdtemp()
         vpath = os.path.join(tmp, "clip" + os.path.splitext(up.name)[1])
         with open(vpath, "wb") as f:
             f.write(up.getbuffer())
- 
+
         t_start = time.time()
         ap = extract_audio(vpath, os.path.join(tmp, "audio.wav"))
         steps.markdown(stepper(1), unsafe_allow_html=True)
@@ -316,11 +316,11 @@ with right:
         ts = predict_timestamp(q, segs)
         dur = video_duration(vpath, fallback=(segs[-1]["end"] if segs else 10.0))
         steps.markdown(stepper(4), unsafe_allow_html=True)
- 
+
         components.html(ANSWER.replace("__TEXT__", json.dumps(ans).replace("</", "<\\/")), height=150)
         components.html(TIMELINE.replace("__DUR__", str(round(dur, 2)))
                         .replace("__TS__", str(round(ts, 2)) if ts is not None else "-1"), height=135)
- 
+
         if segs:
             rows = "".join(f'<div class="seg"><i>{fmt(s["start"])} → {fmt(s["end"])}</i>'
                            f'<span>{html.escape(s["text"].strip())}</span></div>' for s in segs[:8])
@@ -330,14 +330,14 @@ with right:
                     unsafe_allow_html=True)
         st.markdown(f'<div class="stats"><span>VLM {secs}s</span><span>TOTAL {round(time.time()-t_start,1)}s</span>'
                     f'<span>{dev.upper()}</span><span>{round(dur,1)}s CLIP</span></div>', unsafe_allow_html=True)
- 
+
 # ---------------------------------------------------------------- EVALUATION
 @st.cache_data(show_spinner=False)
 def load_eval():
     c = pd.read_csv("omnisense_model_comparison.csv", index_col=0) if os.path.exists("omnisense_model_comparison.csv") else None
     r = pd.read_csv("omnisense_results_with_split.csv") if os.path.exists("omnisense_results_with_split.csv") else None
     return c, r
- 
+
 st.markdown('<div class="slate">03 · EVALUATION · QIVD BENCHMARK</div>', unsafe_allow_html=True)
 cmp_, res = load_eval()
 if cmp_ is None:
@@ -360,5 +360,5 @@ else:
     if res is not None:
         with st.expander("Browse predictions"):
             st.dataframe(res[["question", "gt", "base", "enh", "split"]].head(300), use_container_width=True)
- 
+
 st.markdown('<div class="credits">QWEN2-VL-2B · SMOLVLM2-500M · WHISPER BASE · TRANSFORMER PIPELINE</div>', unsafe_allow_html=True)
